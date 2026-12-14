@@ -50,10 +50,23 @@ const COMBO=[
 ];
 const durOf=c=>c.dur.reduce((a,b)=>a+b,0);
 function frameAt(t,c){let a=0;for(let i=0;i<6;i++){if(t<a+c.dur[i])return[i,(t-a)/c.dur[i]];a+=c.dur[i]}return[5,1]}
-const ENKIND=[{hp:100,spd:150,rng:200,cd:.9},{hp:80,spd:190,rng:180,cd:.7},{hp:140,spd:125,rng:210,cd:1.1}];
+const TYPES={
+ shadow:{name:'حارس الظل',hp:100,spd:150,rng:200,dmg:9,sc:1,filt:null},
+ spear:{name:'الرمّاح',hp:85,spd:175,rng:290,dmg:8,sc:1,filt:'hue-rotate(190deg) saturate(1.3)'},
+ mage:{name:'الساحر',hp:70,spd:115,rng:430,dmg:7,sc:.95,filt:'hue-rotate(275deg) saturate(1.5)'},
+ beast:{name:'الوحش',hp:150,spd:215,rng:165,dmg:12,sc:1.18,filt:'hue-rotate(-35deg) saturate(1.35)'},
+ knight:{name:'الفارس المدرّع',hp:210,spd:105,rng:215,dmg:14,sc:1.06,filt:'grayscale(.45) brightness(.92)'},
+ boss:{name:'الزعيم',hp:520,spd:140,rng:235,dmg:18,sc:1.45,filt:'hue-rotate(-15deg) saturate(1.7) brightness(1.06)',boss:1}
+};
+const CH={n:1,need:7,killed:0,phase:'fight',gold:0,stars:0,names:['شارع المشاعل','سوق الظلال','بوابة الرمل','قصر الرماد']};
+const POOL1=['shadow','shadow','spear','mage','beast','knight'];
 let enemies=[],projs=[],sparks=[],dmgs=[],rings=[],bolts=[],dusts=[],arcs=[],bloodLines=[],taps=[];
-function mkEnemy(i,x,d){const k=ENKIND[i%3];return{x,d,hp:k.hp,maxhp:k.hp,spd:k.spd,rng:k.rng,cd:k.cd,st:0,t:0,fl:0,kb:0,sq:0,face:-1,fade:1,ph:Math.random()*6,dead:0,resp:0,hurtT:0}}
-function resetEnemies(){enemies=[mkEnemy(0,430,.42),mkEnemy(1,760,.72),mkEnemy(2,-470,.6)];enemies.forEach(e=>e.face=h.x<e.x?-1:1)}
+function mkEnemy(t,x,d){const k=TYPES[t]||TYPES.shadow;
+ return{t,x,d,hp:k.hp,maxhp:k.hp,spd:k.spd,rng:k.rng,dmg:k.dmg,sc:k.sc||1,filt:k.filt||null,boss:!!k.boss,
+  st:0,t:0,fl:0,kb:0,sq:0,face:-1,fade:1,ph:Math.random()*6,dead:0,resp:0,hurtT:0}}
+function spawnAt(side){const t=POOL1[Math.floor(Math.random()*POOL1.length)];
+ return mkEnemy(t,h.x+side*(430+Math.random()*320),clamp(h.d+rnd(-.3,.3),.12,.92))}
+function resetEnemies(){enemies=[spawnAt(1),spawnAt(1),spawnAt(-1)];enemies.forEach(e=>e.face=h.x<e.x?-1:1)}
 
 const SKILLS=[
  {id:'fire',label:'نار',cd:4.5,t:0},
@@ -83,7 +96,7 @@ function doHit(){const c=COMBO[h.combo],dir=h.face;let hitAny=false;
    const mult=h.counterT>0?2:1;
    const dm=(c.dmg[0]+(Math.random()*(c.dmg[1]-c.dmg[0])|0))*mult;
    e.hp-=dm;e.fl=.16;e.sq=1;e.kb=dir*c.kb;hitAny=true;
-   if(e.hp<=0){e.hp=0;e.st=6;e.t=0;e.dead=1;e.resp=3.4;snd('ko',.7)}else{e.st=5;e.hurtT=.34;e.t=0}
+   if(e.hp<=0){e.hp=0;e.st=6;e.t=0;e.dead=1;e.resp=99;snd('ko',.7);onKill(e)}else{e.st=5;e.hurtT=.34;e.t=0}
    const cy=gy(e.d)-H*.19,px=sx(e.x);
    for(let i=0;i<(h.combo==2?26:16);i++){const a=Math.random()*6.28,sp=200+Math.random()*640;
     sparks.push({x:px,y:cy,vx:Math.cos(a)*sp*.9+dir*220,vy:Math.sin(a)*sp-180,l:.28+Math.random()*.3,c:h.combo==2?'255,170,90':'255,225,170'})}
@@ -109,7 +122,7 @@ function useSkill(i){const s=SKILLS[i];if(!s||s.t>0)return;
   projs.push({x:h.x+30*h.face,d:h.d,dir:h.face,vx:760,vy:(near.d-h.d)*260,l:1.6,hp:0});
  }else if(s.id==='bolt'){
   s.t=s.cd;snd('bolt',.8);G.flash=.22;
-  alive.forEach(e=>{if(Math.abs(e.x-h.x)<520){e.hp-=16;e.fl=.18;e.sq=1;if(e.hp<=0){e.hp=0;e.st=6;e.t=0;e.dead=1;e.resp=3.4}else{e.st=5;e.hurtT=.3;e.t=0}
+  alive.forEach(e=>{if(Math.abs(e.x-h.x)<520){e.hp-=16;e.fl=.18;e.sq=1;if(e.hp<=0){e.hp=0;e.st=6;e.t=0;e.dead=1;e.resp=99;onKill(e)}else{e.st=5;e.hurtT=.3;e.t=0}
    dmgs.push({x:e.x,d:e.d,v:16,l:.9,crit:false});
    bolts.push({x:sx(e.x),y:gy(e.d)-H*.19,l:.3,max:.3,seed:Math.random()*100})}});
   G.shake=Math.max(G.shake,10);
@@ -125,6 +138,13 @@ function retry(){if(G.attempts>=G.maxAtt){G.over=2;return}
  enemies.forEach((e,i)=>{e.hp=e.maxhp;e.st=0;e.t=0;e.x=h.x+(i%2?1:-1)*(320+i*180);e.d=clamp(h.d+rnd(-.25,.25),.15,.9);e.fade=1;e.dead=0});
  snd('land',.6)}
 function restart(){G.attempts=1;G.over=0;h.hp=h.maxhp;h.dead=0;h.deadT=0;h.x=0;h.d=.55;h.atk=-1;h.blk=0;h.dod=0;h.z=0;h.vz=0;G.camX=0;resetEnemies();snd('land',.6)}
+function onKill(e){if(!e||e.counted)return;e.counted=1;
+ if(e.boss){CH.phase='reward';CH.stars=clamp(4-Math.max(0,G.attempts-1),1,3);CH.gold+=120;return}
+ CH.killed++;
+ if(CH.killed>=CH.need&&!enemies.some(x=>x.boss&&x.st!=6)){enemies.push(mkEnemy('boss',h.x+560,h.d))}
+}
+function nextChapter(){CH.n++;CH.need+=2;CH.killed=0;CH.phase='fight';CH.stars=0;G.attempts=1;
+ h.hp=h.maxhp;h.dead=0;h.deadT=0;h.x=0;h.d=.55;G.camX=0;projs=[];enemies=[];resetEnemies();G.over=0}
 function nearestEnemy(){const alive=enemies.filter(e=>e.st!=6);
  if(!alive.length)return null;return alive.slice().sort((a,b)=>Math.hypot(a.x-h.x,(a.d-h.d)*600)-Math.hypot(b.x-h.x,(b.d-h.d)*600))[0]}
 
@@ -225,6 +245,10 @@ function step(dt0){
  SKILLS.forEach(s=>s.t=Math.max(0,s.t-dt));
  /* ---- enemies ---- */
  enemies.forEach(e=>upE(e,dt));
+ if(CH.phase=='fight'&&!enemies.some(e=>e.boss)){
+  const alive=enemies.filter(e=>e.st!=6).length;
+  if(alive<3&&CH.killed+alive<CH.need+1){enemies=enemies.filter(e=>e.st!=6);enemies.push(spawnAt(Math.random()<.5?1:-1))}
+ }
  /* ---- projectiles ---- */
  projs.forEach(p=>{p.x+=p.vx*p.dir*dt;p.d=clamp(p.d+p.vy*dt,.05,1);p.l-=dt;
   sparks.push({x:sx(p.x),y:gy(p.d)-H*.18,vx:rnd(-60,60),vy:rnd(-90,-20),l:.3,c:'255,150,60'});
@@ -232,10 +256,10 @@ function step(dt0){
   if(t){t.hp-=22;t.fl=.18;t.sq=1;t.kb=p.dir*300;p.l=0;G.stop=Math.max(G.stop,.07);G.shake=Math.max(G.shake,10);
    dmgs.push({x:t.x,d:t.d,v:22,l:.9,crit:false});
    for(let i=0;i<18;i++){const a=Math.random()*6.28;sparks.push({x:sx(t.x),y:gy(t.d)-H*.18,vx:Math.cos(a)*rnd(120,520),vy:Math.sin(a)*rnd(120,520)-150,l:.35,c:'255,140,50'})}
-   if(t.hp<=0){t.hp=0;t.st=6;t.t=0;t.dead=1;t.resp=3.4}else{t.st=5;t.hurtT=.32;t.t=0}}});
+   if(t.hp<=0){t.hp=0;t.st=6;t.t=0;t.dead=1;t.resp=99;onKill(t)}else{t.st=5;t.hurtT=.32;t.t=0}}});
  projs=projs.filter(p=>p.l>0&&Math.abs(p.x-h.x)<1400);
  /* ---- blood ---- */
- bloodLines.forEach(b=>{if(b.e&&b.e.st!=6){b.e.hp-=34*dt;b.e.fl=.1;if(b.e.hp<=0){b.e.hp=0;b.e.st=6;b.e.t=0;b.e.dead=1;b.e.resp=3.4}}
+ bloodLines.forEach(b=>{if(b.e&&b.e.st!=6){b.e.hp-=34*dt;b.e.fl=.1;if(b.e.hp<=0){b.e.hp=0;b.e.st=6;b.e.t=0;b.e.dead=1;b.e.resp=99;onKill(b.e)}}
   h.hp=Math.min(h.maxhp,h.hp+12*dt);b.l-=dt});
  bloodLines=bloodLines.filter(b=>b.l>0);
  /* ---- fx ---- */
@@ -356,9 +380,9 @@ function drawHero(){window.__hc=(window.__hc||0)+1;
 }
 
 function drawEnemy(e){
- const u=unit()*dsc(e.d),g=gy(e.d),fl=e.face>0,fx=sx(e.x);
+ const u=unit()*dsc(e.d)*(e.sc||1),g=gy(e.d),fl=e.face>0,fx=sx(e.x);
  if(e.fade>.02){ctx.fillStyle='rgba(5,3,10,'+.42*e.fade+')';ctx.beginPath();ctx.ellipse(fx,g,130*u,12*u,0,0,7);ctx.fill()}
- let rot=0,kx=1,ky=1,off=0,shear=0,filt=e.fl>0?'brightness(1.9) saturate(.35)':null;
+ let rot=0,kx=1,ky=1,off=0,shear=0,filt=e.fl>0?'brightness(1.9) saturate(.35)':(e.filt||null);
  if(e.st==0){ky=1+Math.sin(G.t*2.2)*.012;shear=Math.sin(e.ph*Math.PI/2)*3*u*(e.ph%1>.5?1:-1)}
  else if(e.st==1){const k=sm(clamp(e.t/.58,0,1));rot=-10*e.face*k;off=-e.face*26*u*k;ky=1-.04*k;shear=-14*u*k;
   if(e.t>.3)filt='sepia(.6) saturate(3) hue-rotate(-35deg)'}
@@ -448,6 +472,17 @@ function hud(){
   ctx.beginPath();ctx.arc(t.x,t.y,7,0,7);ctx.fill()});
  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(24,24,W*.28,14);
  ctx.fillStyle='#f0aa3c';ctx.fillRect(24,24,W*.28*h.hp/h.maxhp,14);
+ /* عدّاد الفصل */
+ ctx.textAlign='center';ctx.font='bold '+Math.round(H*.032)+'px sans-serif';
+ if(CH.phase!='reward'){const lbl=enemies.some(e=>e.boss&&e.st!=6)?'الزعيم!':('أعداء '+CH.killed+' من '+CH.need);
+  const tw=ctx.measureText(lbl).width;
+  ctx.fillStyle='rgba(10,6,16,.72)';ctx.beginPath();
+  const bx=W/2-tw/2-16,by=H*.115,bw=tw+32,bh=H*.055,r=bh/2;
+  ctx.moveTo(bx+r,by);ctx.arcTo(bx+bw,by,bx+bw,by+bh,r);ctx.arcTo(bx+bw,by+bh,bx,by+bh,r);
+  ctx.arcTo(bx,by+bh,bx,by,r);ctx.arcTo(bx,by,bx+bw,by,r);ctx.closePath();ctx.fill()}
+ if(CH.phase=='reward'){/* الشاشة بتعرض العنوان */}
+ else if(enemies.some(e=>e.boss&&e.st!=6)){ctx.fillStyle='#ff8a5c';ctx.fillStyle='#ffb08c';ctx.fillText('الزعيم!',W/2,H*.155)}
+ else{ctx.fillStyle='#f3e7d0';ctx.fillText('أعداء '+CH.killed+' من '+CH.need,W/2,H*.155)}
  /* وضع تلقائي */
  pill(UI.auto.x,UI.auto.y,UI.auto.w,UI.auto.h,'تلقائي',autoOn,autoOn?'شغال':null);
  if(autoOn)pill(UI.manual.x,UI.manual.y,UI.manual.w,UI.manual.h,'يدوي',false,null);
@@ -480,6 +515,19 @@ function hud(){
   ctx.fillText(s.label,u.x,u.y+u.r*.22)});
 }
 
+function rewardUI(){if(CH.phase!='reward')return;
+ ctx.fillStyle='rgba(8,4,12,.78)';ctx.fillRect(0,0,W,H);
+ ctx.textAlign='center';ctx.fillStyle='#e8b96a';ctx.font='bold '+H*.07+'px sans-serif';
+ ctx.fillText('خلصت الفصل '+CH.n,W/2,H*.24);
+ ctx.fillStyle='#f3e7d0';ctx.font=Math.round(H*.036)+'px sans-serif';
+ ctx.fillText('الفصل '+CH.n+': '+CH.names[(CH.n-1)%CH.names.length],W/2,H*.31);
+ ctx.fillStyle='#ffd479';ctx.font=Math.round(H*.055)+'px sans-serif';
+ ctx.fillText('★'.repeat(CH.stars)+'☆'.repeat(3-CH.stars),W/2,H*.40);
+ ctx.fillStyle='#f3e7d0';ctx.font=Math.round(H*.032)+'px sans-serif';
+ ctx.fillText('الهدايا: '+CH.gold+' ذهب  •  سلاح جديد: رمح  •  مهارة: ريح',W/2,H*.47);
+ UI.next={x:W/2,y:H*.60,w:W*.24,h:H*.09};
+ pill(UI.next.x,UI.next.y,UI.next.w,UI.next.h,'الفصل الجاي',true,null);
+}
 function overUI(){if(!G.over)return;
  ctx.fillStyle='rgba(8,4,12,.72)';ctx.fillRect(0,0,W,H);
  ctx.textAlign='center';ctx.fillStyle='#e8b96a';ctx.font='bold '+H*.075+'px sans-serif';
@@ -512,13 +560,14 @@ function render(){
  drawFX();
  if(G.flash>0){ctx.fillStyle='rgba(220,235,255,'+G.flash+')';ctx.fillRect(0,0,W,H)}
  ctx.restore();ctx.restore();
- hud();overUI();
+ hud();overUI();rewardUI();
 }
 
 /* ---------------- input ---------------- */
 function inRect(x,y,r){return x>r.x-r.w/2&&x<r.x+r.w/2&&y>r.y&&y<r.y+r.h}
 cv.addEventListener('pointerdown',ev=>{ev.preventDefault();sfxInit();const x=ev.clientX,y=ev.clientY;
  taps.push({x,y,l:.5,max:.5});
+ if(CH.phase=='reward'){if(inRect(x,y,UI.next)){nextChapter();return}return}
  if(G.over){if(G.over==1&&inRect(x,y,UI.retry)){retry();return}
   if(inRect(x,y,UI.restartB)){restart();return}return}
  if(inRect(x,y,UI.auto)){autoOn=!autoOn;return}
@@ -558,6 +607,7 @@ window.__t={step,render,h,G,get enemies(){return enemies},e:()=>enemies[0],
  click:(x,y)=>cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,pointerId:99,bubbles:true})),
  tap:()=>{document.getElementById('start').style.display='none';sfxInit()},
  dbg:()=>({u:unit(),g:gy(h.d),fx:sx(h.x),fy:heroFy(),sq:h.sq,atk:h.atk,ph:h.ph,mv:h.mv,z:h.z,d:h.d,x:h.x,face:h.face,alpha:ctx.globalAlpha,ky:1+h.sq,kx:1-h.sq*.5,calls:window.__hc||0}),
-state:()=>({blk:h.blk,blkCd:+h.blkCd.toFixed(2),cnt:+h.counterT.toFixed(2),hp:h.hp|0,ehp:enemies.map(e=>e.hp|0),atk:h.atk.toFixed(2),auto:autoOn,combo:h.combo,st:enemies.map(e=>e.st)})};
+ch:()=>({n:CH.n,killed:CH.killed,need:CH.need,phase:CH.phase,boss:enemies.some(e=>e.boss)}),
+ state:()=>({blk:h.blk,blkCd:+h.blkCd.toFixed(2),cnt:+h.counterT.toFixed(2),hp:h.hp|0,ehp:enemies.map(e=>e.hp|0),atk:h.atk.toFixed(2),auto:autoOn,combo:h.combo,st:enemies.map(e=>e.st)})};
 
 </script></body></html>
