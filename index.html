@@ -141,7 +141,7 @@ const TYPES={
  knight:{name:'الفارس المدرّع',hp:210,spd:105,rng:215,dmg:14,sc:1.06,filt:'grayscale(.45) brightness(.92)'},
  boss:{name:'الزعيم',hp:520,spd:140,rng:235,dmg:18,sc:1.45,filt:'hue-rotate(-15deg) saturate(1.7) brightness(1.06)',boss:1}
 };
-const CH={n:1,need:7,killed:0,phase:'fight',gold:0,stars:0,names:['شارع المشاعل','سوق الظلال','بوابة الرمل','قصر الرماد']};
+const CH={n:1,need:7,killed:0,phase:'fight',gold:0,stars:0,names:['بذرة الحكاية','عهد المؤسسين','ولادة أركان','السرداب','الوثائق','الانقسام','الوالي','الجوع','الاتفاق الأسود','الاقتحام','ليلة الدم','الهروب','المنفى','الوصية','الوعي','العودة','الانتفاضة','القيامة','الخاتمة الكبرى']};
 const POOL1=['shadow','shadow','spear','mage','beast','knight'];
 let enemies=[],projs=[],sparks=[],dmgs=[],rings=[],bolts=[],dusts=[],arcs=[],bloodLines=[],taps=[];
 function mkEnemy(t,x,d){const k=TYPES[t]||TYPES.shadow;
@@ -532,7 +532,7 @@ function drawFX(){
    ctx.fillText(d.v,sx(d.x),gy(d.d)-H*.5-p*H*.08);return}
   ctx.font='bold '+H*(d.crit?.085:.065)+'px sans-serif';
   ctx.fillStyle=d.crit?'rgba(255,170,80,'+clamp(d.l,0,1)+')':'rgba(255,225,160,'+clamp(d.l,0,1)+')';
-  ctx.fillText('-'+d.v,sx(d.x),gy(d.d)-H*.46-p*H*.1)});
+  ctx.fillText('-'+d.v,sx(d.x),Math.max(H*.135,gy(d.d)-H*.46-p*H*.1))});
 }
 
 function pill(x,y,w,hh,label,on,sub){ctx.save();
@@ -580,16 +580,21 @@ function hud(){
  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(12,12,W*.22,11);
  ctx.fillStyle='#f0aa3c';ctx.fillRect(12,12,W*.22*h.hp/h.maxhp,11);
  /* عدّاد الفصل */
- ctx.textAlign='center';ctx.font='bold '+Math.round(H*.032)+'px sans-serif';
- if(CH.phase!='reward'){const lbl=enemies.some(e=>e.boss&&e.st!=6)?'الزعيم!':('أعداء '+CH.killed+' من '+CH.need);
-  const tw=ctx.measureText(lbl).width;
-  ctx.fillStyle='rgba(10,6,16,.72)';ctx.beginPath();
-  const bx=W/2-tw/2-16,by=H*.175,bw=tw+32,bh=Math.min(H*.055,44),r=bh/2;
-  ctx.moveTo(bx+r,by);ctx.arcTo(bx+bw,by,bx+bw,by+bh,r);ctx.arcTo(bx+bw,by+bh,bx,by+bh,r);
-  ctx.arcTo(bx,by+bh,bx,by,r);ctx.arcTo(bx,by,bx+bw,by,r);ctx.closePath();ctx.fill()}
- if(CH.phase=='reward'){/* الشاشة بتعرض العنوان */}
- else if(enemies.some(e=>e.boss&&e.st!=6)){ctx.fillStyle='#ff8a5c';ctx.fillStyle='#ffb08c';ctx.fillText('الزعيم!',W/2,H*.175+26)}
- else{ctx.fillStyle='#f3e7d0';ctx.fillText('أعداء '+CH.killed+' من '+CH.need,W/2,H*.175+26)}
+ ctx.textAlign='center';
+ if(CH.phase!='reward'){
+  const f1='bold '+Math.round(H*.026)+'px sans-serif',f2='bold '+Math.round(H*.032)+'px sans-serif';
+  const chapName='الفصل '+CH.n+' — '+CH.names[(CH.n-1)%CH.names.length];
+  const isBoss=enemies.some(e=>e.boss&&e.st!=6);
+  const lbl=isBoss?'الزعيم!':('أعداء '+CH.killed+' من '+CH.need);
+  ctx.font=f1;const w1=ctx.measureText(chapName).width;
+  ctx.font=f2;const w2=ctx.measureText(lbl).width;
+  const tw=Math.max(w1,w2),bh=Math.min(H*.098,78),by=H*.152,bw=tw+36,r=Math.min(bh*.28,20);
+  ctx.fillStyle='rgba(10,6,16,.74)';ctx.beginPath();
+  ctx.moveTo(W/2-bw/2+r,by);ctx.arcTo(W/2+bw/2,by,W/2+bw/2,by+bh,r);ctx.arcTo(W/2+bw/2,by+bh,W/2-bw/2,by+bh,r);
+  ctx.arcTo(W/2-bw/2,by+bh,W/2-bw/2,by,r);ctx.arcTo(W/2-bw/2,by,W/2+bw/2,by,r);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(232,185,106,.45)';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.font=f1;ctx.fillStyle='#e8b96a';ctx.fillText(chapName,W/2,by+bh*.40);
+  ctx.font=f2;ctx.fillStyle=isBoss?'#ffb08c':'#f3e7d0';ctx.fillText(lbl,W/2,by+bh*.85)}
  /* وضع تلقائي */
  pill(UI.auto.x,UI.auto.y,UI.auto.w,UI.auto.h,'تلقائي',autoOn,autoOn?'شغال':null);
  if(autoOn)pill(UI.manual.x,UI.manual.y,UI.manual.w,UI.manual.h,'يدوي',false,null);
@@ -721,7 +726,7 @@ window.__t={step,render,h,G,get enemies(){return enemies},e:()=>enemies[0],
  skill:i=>useSkill(i),useSkill,toggleAuto:()=>{autoOn=!autoOn},isAuto:()=>autoOn,
  layout,UI,startAttack,
  click:(x,y)=>cv.dispatchEvent(new PointerEvent('pointerdown',{clientX:x,clientY:y,pointerId:99,bubbles:true})),
- tap:()=>{document.getElementById('start').style.display='none';sfxInit()},
+ tap:()=>{MENU=false;document.getElementById('start').style.display='none';sfxInit()},
  dbg:()=>({u:unit(),g:gy(h.d),fx:sx(h.x),fy:heroFy(),sq:h.sq,atk:h.atk,ph:h.ph,mv:h.mv,z:h.z,d:h.d,x:h.x,face:h.face,alpha:ctx.globalAlpha,ky:1+h.sq,kx:1-h.sq*.5,calls:window.__hc||0}),
 _a:{pluck,ney,drum,hij:HIJAZ,aud:AUD,bank:()=>BANK},
 aud:()=>({muted:AUD.muted,ctx:!!AUD.ctx,st:AUD.ctx?AUD.ctx.state:'none',boss:AUD.boss,step:AUD.step}),save:()=>readSave(),mute:toggleMute,
