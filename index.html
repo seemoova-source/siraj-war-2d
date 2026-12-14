@@ -527,12 +527,13 @@ function drawFX(){
   const seg=8;for(let i=0;i<=seg;i++){const t=i/seg,xx=lerp(x1,x2,t),yy=lerp(y1,y2,t)+Math.sin(t*9+G.t*20)*8*p;
    i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.stroke()});
  /* أرقام الضرر */
- ctx.textAlign='center';dmgs.forEach(d=>{const p=1-d.l/.95;
-  if(typeof d.v==='string'){ctx.font='bold '+H*.075+'px sans-serif';ctx.fillStyle='rgba(255,245,210,'+clamp(d.l,0,1)+')';
-   ctx.fillText(d.v,sx(d.x),gy(d.d)-H*.5-p*H*.08);return}
-  ctx.font='bold '+H*(d.crit?.085:.065)+'px sans-serif';
+ ctx.textAlign='center';dmgs.forEach(d=>{const p=1-d.l/.95;const dx=sx(d.x);if(dx<-30||dx>W+30)return;
+  const put=(txt,px,yy)=>{ctx.font='bold '+px+'px sans-serif';const tw=ctx.measureText(txt).width;
+   ctx.fillText(txt,clamp(dx,tw/2+18,W-tw/2-18),Math.max(H*.14,yy))};
+  if(typeof d.v==='string'){ctx.fillStyle='rgba(255,245,210,'+clamp(d.l,0,1)+')';
+   put(d.v,H*.055,gy(d.d)-H*.5-p*H*.08);return}
   ctx.fillStyle=d.crit?'rgba(255,170,80,'+clamp(d.l,0,1)+')':'rgba(255,225,160,'+clamp(d.l,0,1)+')';
-  ctx.fillText('-'+d.v,sx(d.x),Math.max(H*.135,gy(d.d)-H*.46-p*H*.1))});
+  put('-'+d.v,H*(d.crit?.068:.052),gy(d.d)-H*.46-p*H*.1)});
 }
 
 function pill(x,y,w,hh,label,on,sub){ctx.save();
@@ -582,13 +583,16 @@ function hud(){
  /* عدّاد الفصل */
  ctx.textAlign='center';
  if(CH.phase!='reward'){
-  const f1='bold '+Math.round(H*.026)+'px sans-serif',f2='bold '+Math.round(H*.032)+'px sans-serif';
   const chapName='الفصل '+CH.n+' — '+CH.names[(CH.n-1)%CH.names.length];
   const isBoss=enemies.some(e=>e.boss&&e.st!=6);
   const lbl=isBoss?'الزعيم!':('أعداء '+CH.killed+' من '+CH.need);
-  ctx.font=f1;const w1=ctx.measureText(chapName).width;
-  ctx.font=f2;const w2=ctx.measureText(lbl).width;
-  const tw=Math.max(w1,w2),bh=Math.min(H*.098,78),by=H*.152,bw=tw+36,r=Math.min(bh*.28,20);
+  let s1=Math.round(H*.026),s2=Math.round(H*.032);
+  const meas=()=>{ctx.font='bold '+s1+'px sans-serif';const a=ctx.measureText(chapName).width;
+   ctx.font='bold '+s2+'px sans-serif';const b=ctx.measureText(lbl).width;return Math.max(a,b)};
+  let tw=meas();
+  if(tw+36>W-20){const k=(W-20-36)/tw;s1=Math.max(9,Math.floor(s1*k));s2=Math.max(10,Math.floor(s2*k));tw=meas()}
+  const f1='bold '+s1+'px sans-serif',f2='bold '+s2+'px sans-serif';
+  const bh=Math.min(H*.098,78),by=H*.152,bw=Math.min(tw+36,W-20),r=Math.min(bh*.28,20);
   ctx.fillStyle='rgba(10,6,16,.74)';ctx.beginPath();
   ctx.moveTo(W/2-bw/2+r,by);ctx.arcTo(W/2+bw/2,by,W/2+bw/2,by+bh,r);ctx.arcTo(W/2+bw/2,by+bh,W/2-bw/2,by+bh,r);
   ctx.arcTo(W/2-bw/2,by+bh,W/2-bw/2,by,r);ctx.arcTo(W/2-bw/2,by,W/2+bw/2,by,r);ctx.closePath();ctx.fill();
@@ -631,12 +635,18 @@ function rewardUI(){if(CH.phase!='reward')return;
  ctx.fillStyle='rgba(8,4,12,.78)';ctx.fillRect(0,0,W,H);
  ctx.textAlign='center';ctx.fillStyle='#e8b96a';ctx.font='bold '+H*.07+'px sans-serif';
  ctx.fillText('خلصت الفصل '+CH.n,W/2,H*.24);
- ctx.fillStyle='#f3e7d0';ctx.font=Math.round(H*.036)+'px sans-serif';
- ctx.fillText('الفصل '+CH.n+': '+CH.names[(CH.n-1)%CH.names.length],W/2,H*.31);
+ ctx.fillStyle='#f3e7d0';
+ {const txt='الفصل '+CH.n+': '+CH.names[(CH.n-1)%CH.names.length];let sz=Math.round(H*.036);
+  ctx.font=sz+'px sans-serif';const tw=ctx.measureText(txt).width;
+  if(tw>W-28){sz=Math.max(10,Math.floor(sz*(W-28)/tw));ctx.font=sz+'px sans-serif'}
+  ctx.fillText(txt,W/2,H*.31)}
  ctx.fillStyle='#ffd479';ctx.font=Math.round(H*.055)+'px sans-serif';
  ctx.fillText('★'.repeat(CH.stars)+'☆'.repeat(3-CH.stars),W/2,H*.40);
- ctx.fillStyle='#f3e7d0';ctx.font=Math.round(H*.032)+'px sans-serif';
- ctx.fillText('الهدايا: '+CH.gold+' ذهب  •  سلاح جديد: رمح  •  مهارة: ريح',W/2,H*.47);
+ ctx.fillStyle='#f3e7d0';
+ {const txt='الهدايا: '+CH.gold+' ذهب  •  سلاح جديد: رمح  •  مهارة: ريح';let sz=Math.round(H*.032);
+  ctx.font=sz+'px sans-serif';const tw=ctx.measureText(txt).width;
+  if(tw>W-28){sz=Math.max(10,Math.floor(sz*(W-28)/tw));ctx.font=sz+'px sans-serif'}
+  ctx.fillText(txt,W/2,H*.47)}
  UI.next={x:W/2,y:H*.60,w:W*.24,h:H*.09};
  pill(UI.next.x,UI.next.y,UI.next.w,UI.next.h,'الفصل الجاي',true,null);
 }
@@ -731,6 +741,7 @@ window.__t={step,render,h,G,get enemies(){return enemies},e:()=>enemies[0],
 _a:{pluck,ney,drum,hij:HIJAZ,aud:AUD,bank:()=>BANK},
 aud:()=>({muted:AUD.muted,ctx:!!AUD.ctx,st:AUD.ctx?AUD.ctx.state:'none',boss:AUD.boss,step:AUD.step}),save:()=>readSave(),mute:toggleMute,
  ch:()=>({n:CH.n,killed:CH.killed,need:CH.need,phase:CH.phase,boss:enemies.some(e=>e.boss)}),
+ bossNow:()=>{CH.killed=CH.need},spawnBoss:()=>{enemies.push(mkEnemy('boss',h.x+300,h.d))},
  state:()=>({blk:h.blk,blkCd:+h.blkCd.toFixed(2),cnt:+h.counterT.toFixed(2),hp:h.hp|0,ehp:enemies.map(e=>e.hp|0),atk:h.atk.toFixed(2),auto:autoOn,combo:h.combo,st:enemies.map(e=>e.st)})};
 
 </script></body></html>
